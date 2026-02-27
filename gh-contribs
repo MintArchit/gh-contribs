@@ -97,7 +97,14 @@ fetch_contributions() {
   totalContributions=$(echo "$result" | grep -o '"totalContributions":[0-9]*' | grep -o '[0-9]*')
 
   # Extract all colors (hex codes) into an array
-  readarray -t days < <(echo "$result" | grep -o '"color":"#[a-fA-F0-9]*"' | grep -o '#[a-fA-F0-9]*')
+  if ((BASH_VERSINFO[0] >= 4)); then
+    readarray -t days < <(echo "$result" | grep -o '"color":"#[a-fA-F0-9]*"' | grep -o '#[a-fA-F0-9]*')
+  else
+    days=()
+    while IFS= read -r line; do
+      days+=("$line")
+    done < <(echo "$result" | grep -o '"color":"#[a-fA-F0-9]*"' | grep -o '#[a-fA-F0-9]*')
+  fi
 }
 
 parse_args() {
