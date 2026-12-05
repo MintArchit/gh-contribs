@@ -20,6 +20,7 @@ main() {
   # Boolean flags
   portrait=1
   labels=1
+  show_months=0
   labelTotalContributions=1
   double=1
   debug=1
@@ -84,12 +85,16 @@ main() {
 }
 
 fetch_contributions() {
-  local query
+  local query date week_fields='contributionDays { color }'
+  if ((show_months && portrait)); then
+    week_fields="firstDay $week_fields"
+  fi
+  local calendar="contributionsCollection { contributionCalendar { totalContributions weeks { $week_fields } } }"
   if [[ -z "$user" ]]; then
-    query='{ viewer { contributionsCollection { contributionCalendar { totalContributions weeks { contributionDays { color } } } } } }'
+    query="{ viewer { $calendar } }"
     result=$(gh api graphql -f query="$query")
   else
-    query='query($user: String!) { user(login: $user) { contributionsCollection { contributionCalendar { totalContributions weeks { contributionDays { color } } } } } }'
+    query="query(\$user: String!) { user(login: \$user) { $calendar } }"
     result=$(gh api graphql -F "user=$user" -f query="$query")
   fi
   
@@ -98,6 +103,12 @@ fetch_contributions() {
 
   # Extract all colors (hex codes) into an array
   readarray -t days < <(echo "$result" | grep -o '"color":"#[a-fA-F0-9]*"' | grep -o '#[a-fA-F0-9]*')
+  if ((show_months && portrait)); then
+    week_starts=()
+    while IFS= read -r date; do
+      week_starts+=("$date")
+    done < <(grep -o '"firstDay":"[0-9-]*"' <<< "$result" | cut -d '"' -f 4)
+  fi
 }
 
 parse_args() {
@@ -107,6 +118,7 @@ parse_args() {
       -y  | --ygap)      ygap="\n\n";                                                                               shift 1;;
       -d  | --double)    double=0;                                                                                  shift 1;;
       -l  | --labels)    labels=0;                                                                                  shift 1;;
+      -m  | --months)    show_months=1;                                                                             shift 1;;
       -t  | --total)     labelTotalContributions=0;                                                                 shift 1;;
       -p  | --portrait)  portrait=0;                                                                                shift 1;;
       -D  | --Debug)     debug=0;                                                                                   shift 1;;
@@ -170,6 +182,9 @@ render_graph() {
 render_graph_landscape() {
   #printf "\nUsed function\n\n"
   [[ $labelTotalContributions -eq 0 ]] && printf "$totalContributions contributions in the last year\n\n"
+  if ((show_months)); then
+    render_month_legend "$((wdouble + wxgap))" "$wlabel"
+  fi
   for d in {0..6}; do
     [[ $labels -eq 0 ]] && printf "%s " "${week_labels[$d]}"
     for ((w = weeks_min; w <= weeks_max; w++)); do
@@ -179,6 +194,33 @@ render_graph_landscape() {
   done
   printf "\n"
   return 0
+}
+
+render_month_legend() {
+  local column_width=$1 indent=$2
+  local -a month_names=(Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec)
+  local week date month previous_month='' label='' offset label_offset=0 cursor=0
+
+  for ((week = weeks_min; week <= weeks_max; week++)); do
+    date=${week_starts[week]}
+    [[ -n "$date" ]] || continue
+    month=${date:0:7}
+    [[ "$month" != "$previous_month" ]] || continue
+    offset=$((indent + (week - weeks_min) * column_width))
+
+    # A leading partial month can be too short for a three-letter label.
+    if [[ -n "$label" ]] && ((offset - label_offset >= ${#label})); then
+      printf '%*s%s' "$((label_offset - cursor))" '' "$label"
+      cursor=$((label_offset + ${#label}))
+    fi
+    label=${month_names[10#${date:5:2} - 1]}
+    label_offset=$offset
+    previous_month=$month
+  done
+
+  if [[ -n "$label" ]]; then
+    printf '%*s%s\n' "$((label_offset - cursor))" '' "$label"
+  fi
 }
 
 render_graph_portrait() {
@@ -254,7 +296,7 @@ glyph() {
 
 # msgs
 h_usage() {
-  printf "Usage: gh contribs [-h] [-s <scheme>] [-g <glyph>] [-u <user>] [-w <weeks>] [-x] [-y] [-d] [-l] [-t] [-p] [-D] [-W]\n\n"
+  printf "Usage: gh contribs [-h] [-s <scheme>] [-g <glyph>] [-u <user>] [-w <weeks>] [-x] [-y] [-d] [-l] [-m] [-t] [-p] [-D] [-W]\n\n"
   return 0
 }
 
@@ -281,6 +323,7 @@ h_args() {
   -y | --ygap                 Put a gap between each row
   -d | --double               Enable doubling Glyph
   -l | --labels               Print labels
+  -m | --months               Print month labels in landscape output
   -t | --total                Print total contributions
   -p | --portrait             Set output orientation
   -D | --Debug                Enable additional debug output

@@ -26,6 +26,7 @@ connects directly via github api / no third party service is used
 - [X] Orientation Portrait/Landscape
 - [X] Diffrent Character Glyphs
 - [X] Day labels
+- [X] Month labels in landscape output
 - [X] Specify weeks
 - [X] Automatic Resizing
 - [X] Improved help
@@ -35,7 +36,6 @@ connects directly via github api / no third party service is used
 <details>
  <summary><h4>Todo</h4></summary>
 
-- [ ] months legend
 - [ ] Configuration file
 - [ ] optimize performance
 - [ ] advanced animations
@@ -90,7 +90,7 @@ gh contribs --help
 ```
 
 ``` text
-Usage: gh contribs [-h] [-s <scheme>] [-g <glyph>] [-u <user>] [-w <weeks>] [-x] [-y] [-d] [-l] [-t] [-p] [-D] [-W]
+Usage: gh contribs [-h] [-s <scheme>] [-g <glyph>] [-u <user>] [-w <weeks>] [-x] [-y] [-d] [-l] [-m] [-t] [-p] [-D] [-W]
 
 Arguments:
 
@@ -103,6 +103,7 @@ Arguments:
   -y | --ygap                 Put a gap between each row
   -d | --double               Enable doubling Glyph
   -l | --labels               Print labels
+  -m | --months               Print month labels in landscape output
   -t | --total                Print total contributions
   -p | --portrait             Set output orientation
   -D | --Debug                Enable additional debug output
